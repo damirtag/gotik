@@ -51,20 +51,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		problem.Write(w, http.StatusBadRequest, "INVALID_RANGE", "Supply a single HTTP byte range.")
 		return
 	}
-	req.Header.Set("Accept-Encoding", "identity")
-	req.Header.Set("User-Agent", tiktok.UserAgent)
-	req.Header.Set("Referer", "https://www.tiktok.com/")
-	client := h.client
-	client.Jar = item.jar
-	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
-		if len(via) > h.redirects || !tiktok.AllowedMediaURL(next.URL) {
-			return http.ErrUseLastResponse
-		}
-		// net/http otherwise derives Referer from the previous URL, including its query.
-		next.Header.Set("Referer", "https://www.tiktok.com/")
-		return nil
-	}
-	res, err := client.Do(req)
+	res, err := h.fetch(req, item.jar)
 	if err != nil {
 		transferError(w, r, err, "Could not connect to the upstream media source.")
 		return
@@ -133,7 +120,7 @@ var mediaReaders = sync.Pool{New: func() any { return bufio.NewReader(nil) }}
 
 func writeMedia(w http.ResponseWriter, req *http.Request, res *http.Response, item streamGrant) {
 	contentType, extension, ok := mediaType(item.kind, res.Header)
-	if !ok || res.StatusCode == 200 && res.Header.Get("Content-Range") != "" {
+	if !ok || unexpectedContentRange(res) {
 		problem.Write(w, 502, "INVALID_MEDIA", "Unexpected upstream media headers.")
 		return
 	}
@@ -171,27 +158,29 @@ func writeMedia(w http.ResponseWriter, req *http.Request, res *http.Response, it
 	if res.StatusCode == http.StatusOK && contentType == "video/mp4" {
 		track = "vide"
 	}
-	copyMedia(w, body, length, track)
+	if err := copyMedia(w, body, length, track); err != nil {
+		panic(http.ErrAbortHandler)
+	}
 }
 
 // Withhold the final byte until structure and transfer length have been checked.
-func copyMedia(w io.Writer, body io.Reader, length int64, track string) {
+func copyMedia(w io.Writer, body io.Reader, length int64, track string) error {
 	stream := &delayedWriter{writer: w}
 	if track != "" {
 		if !media.CheckMP4Track(io.TeeReader(body, stream), length, track) {
-			panic(http.ErrAbortHandler)
+			return tiktok.MediaUnavailable
 		}
 	} else {
 		n, err := io.Copy(stream, io.LimitReader(body, media.MaxMP4Bytes+1))
 		if err != nil || n > media.MaxMP4Bytes || (length >= 0 && n != length) {
-			panic(http.ErrAbortHandler)
+			return tiktok.MediaUnavailable
 		}
 	}
 	if stream.pending {
-		if _, err := w.Write(stream.last[:]); err != nil {
-			panic(http.ErrAbortHandler)
-		}
+		_, err := w.Write(stream.last[:])
+		return err
 	}
+	return nil
 }
 
 type delayedWriter struct {
@@ -292,4 +281,25 @@ func checkResponseLength(w http.ResponseWriter, req *http.Request, res *http.Res
 		w.Header().Set("Content-Range", contentRange)
 	}
 	return length, true
+}
+
+func (h *Handler) fetch(req *http.Request, jar http.CookieJar) (*http.Response, error) {
+	req.Header.Set("Accept-Encoding", "identity")
+	req.Header.Set("User-Agent", tiktok.UserAgent)
+	req.Header.Set("Referer", "https://www.tiktok.com/")
+	client := h.client
+	client.Jar = jar
+	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+		if len(via) > h.redirects || !tiktok.AllowedMediaURL(next.URL) {
+			return http.ErrUseLastResponse
+		}
+		// net/http otherwise derives Referer from the previous URL, including its query.
+		next.Header.Set("Referer", "https://www.tiktok.com/")
+		return nil
+	}
+	return client.Do(req)
+}
+
+func unexpectedContentRange(res *http.Response) bool {
+	return res.StatusCode == http.StatusOK && res.Header.Get("Content-Range") != ""
 }

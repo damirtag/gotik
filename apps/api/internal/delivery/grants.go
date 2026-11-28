@@ -131,7 +131,7 @@ func (h *Handler) Describe(ctx context.Context, p *tiktok.Post, jar http.CookieJ
 		caps.Images = append(caps.Images, ref)
 	}
 	if m := p.Music; m != nil {
-		ref := audioReference(m, allowed)
+		ref := AudioReference(m, allowed)
 		m.URL, m.Alternatives = ref.URL, nil
 		caps.Audio = &ref
 	}
@@ -158,12 +158,7 @@ func (h *Handler) videoReference(
 			ExpiresAt: expires.UTC().Format(time.RFC3339Nano),
 		}, chosen
 	}
-	urls := slices.Concat([]string{v.URL}, v.Alternatives)
-	for _, f := range v.WebFormats() {
-		urls = append(urls, f.URL)
-		urls = append(urls, f.Alternatives...)
-	}
-	return h.grant("video", id, urls, jar, true), tiktok.Variant{}
+	return h.grant("video", id, videoSources(v), jar, true), tiktok.Variant{}
 }
 
 func publishVideo(v *tiktok.Video, ref tiktok.StreamReference, chosen tiktok.Variant) {
@@ -186,7 +181,8 @@ func publishVideo(v *tiktok.Video, ref tiktok.StreamReference, chosen tiktok.Var
 	v.Variants, v.Alternatives, v.DownloadAlternatives = variants, nil, nil
 }
 
-func audioReference(m *tiktok.Music, allowed bool) tiktok.StreamReference {
+// AudioReference selects an original, unexpired TikTok music link.
+func AudioReference(m *tiktok.Music, allowed bool) tiktok.StreamReference {
 	if !allowed {
 		return unavailable("download_permission")
 	}
@@ -202,4 +198,13 @@ func audioReference(m *tiktok.Music, allowed bool) tiktok.StreamReference {
 		}
 	}
 	return unavailable("no_source")
+}
+
+func videoSources(v *tiktok.Video) []string {
+	urls := slices.Concat([]string{v.URL}, v.Alternatives)
+	for _, f := range v.WebFormats() {
+		urls = append(urls, f.URL)
+		urls = append(urls, f.Alternatives...)
+	}
+	return urls
 }

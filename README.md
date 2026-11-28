@@ -1,10 +1,31 @@
 # gotik
 
-A lightweight, self-hosted Go API and TypeScript SDK for retrieving public post metadata and downloading authorized videos, photos, and audio as bytes or streams.
+gotik is a standalone Go client for TikTok. Import it into your Go application to read public post metadata, get original audio links, and stream authorized videos without hosting a server. For HTTP integrations, gotik also provides a self-hosted API and a TypeScript SDK with support for ordered photo slideshows.
 
-The Go service fetches fresh metadata for each request. It prefers video URLs that pass an anonymous web probe and can stream permitted media with its own short-lived upstream session. The TypeScript SDK handles both workflows.
+## Use the standalone Go client
 
-## Run locally
+Import `github.com/damirtag/gotik/apps/api` and reuse one extractor across requests. To write a video to an `io.Writer`:
+
+```go
+extractor := gotik.New()
+video, err := extractor.OpenVideo(ctx, postURL)
+if err != nil {
+    return err
+}
+defer video.Close()
+
+_, err = io.Copy(dst, video)
+return err
+```
+
+For metadata and the original audio URL, call `extractor.GetPost(ctx, postURL)`. To try the [standalone example](examples/go/main.go) from a checkout, set `POST_URL` to a video you have permission to download and run the following with Go 1.26.2+:
+
+```sh
+cd examples/go
+go run . "$POST_URL" > video.mp4
+```
+
+## Run the HTTP API locally
 
 Use Go 1.26.2 or newer for the API. The examples and SDK use Node 22.13+ and pnpm 11.22.0. Run these commands at the repository root.
 

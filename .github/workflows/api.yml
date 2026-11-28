@@ -1,9 +1,9 @@
 name: API
 on:
   push:
-    paths: ['apps/api/**', 'docs/openapi.json', 'compose.yaml', 'Makefile', '.github/workflows/api.yml']
+    paths: ['apps/api/**', 'examples/go/**', 'docs/openapi.json', 'compose.yaml', 'Makefile', '.github/workflows/api.yml']
   pull_request:
-    paths: ['apps/api/**', 'docs/openapi.json', 'compose.yaml', 'Makefile', '.github/workflows/api.yml']
+    paths: ['apps/api/**', 'examples/go/**', 'docs/openapi.json', 'compose.yaml', 'Makefile', '.github/workflows/api.yml']
 permissions:
   contents: read
 jobs:
@@ -16,3 +16,5 @@ jobs:
           go-version-file: apps/api/go.mod
           cache-dependency-path: apps/api/go.sum
       - run: make api-check docker
+      - run: go build -mod=readonly ./...
+        working-directory: examples/go
