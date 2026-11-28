@@ -1,0 +1,8 @@
+{
+  "name": "gotik-examples",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@gotik/sdk": "workspace:*"
+  }
+}

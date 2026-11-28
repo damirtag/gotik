@@ -1,0 +1,37 @@
+{
+  "name": "@gotik/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript client for the self-hosted gotik",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "generate": "openapi-typescript ../../docs/openapi.json -o src/schema.ts",
+    "build": "tsc -p tsconfig.json",
+    "test": "pnpm run build && node --test test/*.test.mjs",
+    "prepack": "pnpm run build"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.10.1",
+    "typescript": "5.9.3"
+  },
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/damirtag/gotik.git",
+    "directory": "packages/sdk"
+  }
+}

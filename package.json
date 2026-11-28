@@ -1,0 +1,6 @@
+{
+  "name": "gotik-workspace",
+  "private": true,
+  "packageManager": "pnpm@11.22.0",
+  "engines": { "node": ">=22.13" }
+}

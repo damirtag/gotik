@@ -1,0 +1,12 @@
+/.env
+/data/
+/dist/
+/api
+/apps/api/api
+*.db
+node_modules/
+dist/
+.pnpm-store/
+/experiments/
+/docs/research/
+/apps/api/experiments/
